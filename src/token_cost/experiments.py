@@ -25,7 +25,8 @@ def artifacts_ready(name: str, task: tasks.Task) -> bool:
     return splits and (splits_dir / task.artifact_filename).exists()
 
 def model_ready(name: str, mode: str) -> bool:
-    return (config.model_dir(name, mode) / "config.json").exists()
+    # config.json is committed without weights. Only a weight file means "trained".
+    return (config.model_dir(name, mode) / "model.safetensors").exists()
 
 
 def run_per_dataset(name: str, mode: str) -> dict:

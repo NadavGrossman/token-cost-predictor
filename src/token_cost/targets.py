@@ -29,6 +29,21 @@ def to_counts(log_vals: ArrayLike) -> np.ndarray:
     return np.expm1(np.asarray(log_vals, dtype=float))
 
 
+def build_bucket_criteria(edges: list[int]) -> dict[str, str]:
+    """Human description of each length bucket. Cuts match ``ClassificationTask._to_bucket``."""
+    criteria: dict[str, str] = {}
+    lower = 0
+    for bucket, upper in enumerate(edges):
+        criteria[str(bucket)] = (
+            f"The answer would contain {lower} to {upper} output tokens."
+        )
+        lower = upper + 1
+    criteria[str(len(edges))] = (
+        f"The answer would contain {lower} or more output tokens."
+    )
+    return criteria
+
+
 # ── standardization stats (computed on train, persisted per dataset) ──────────
 def compute_stats(counts: ArrayLike) -> dict[str, float]:
     """Mean/std of the log-space target; std floored to avoid divide-by-zero."""

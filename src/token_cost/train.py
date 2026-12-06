@@ -100,9 +100,11 @@ def main(dataset: str, mode: str = config.DEFAULT_MODE, encoder: str | None = No
     paths      = config.dataset_paths(dataset)
     splits_dir: Path = paths["splits_dir"]
     model_dir: Path  = config.model_dir(dataset, mode, encoder, max_seq_len, n_buckets)
-    model_dir.mkdir(parents=True, exist_ok=True)
 
     task     = tasks.get_task(mode, n_buckets=n_buckets)
+    config.require(splits_dir / task.artifact_filename, "split artifact")
+    config.require(splits_dir / "train.parquet", "train split")
+    config.require(splits_dir / "val.parquet", "validation split")
     artifact = tasks.load_artifact(splits_dir / task.artifact_filename)
 
     device = get_device()
@@ -112,11 +114,12 @@ def main(dataset: str, mode: str = config.DEFAULT_MODE, encoder: str | None = No
           f"k={task.num_outputs if mode == 'classification' else '-'} "
           f"device={device} bf16={use_bf16}")
     print(f"  checkpoints -> {model_dir}")
-    if (model_dir / "config.json").exists() and not force:
+    if (model_dir / "model.safetensors").exists() and not force:
         raise SystemExit(
             f"[{dataset}] Refusing to overwrite existing checkpoint in {model_dir}. "
             "Pass --force to replace it, or use --encoder to write a new folder."
         )
+    model_dir.mkdir(parents=True, exist_ok=True)
 
     train_df = pd.read_parquet(splits_dir / "train.parquet")
     val_df   = pd.read_parquet(splits_dir / "val.parquet")

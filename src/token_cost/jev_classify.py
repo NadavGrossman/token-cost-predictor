@@ -13,6 +13,7 @@ import pandas as pd
 
 from token_cost import config, tasks
 from token_cost.evaluate import print_table
+from token_cost.targets import build_bucket_criteria
 
 MODEL = "jev-1.13.0"
 N_BUCKETS = 8
@@ -20,20 +21,6 @@ MAX_PROMPT_TOKENS = 2_048
 DEFAULT_CONCURRENCY = 16
 PRICE_PER_MILLION_INPUT_TOKENS = 0.042
 QUESTION_ID = "length_bucket"
-
-
-def build_bucket_criteria(edges: list[int]) -> dict[str, str]:
-    criteria: dict[str, str] = {}
-    lower = 0
-    for bucket, upper in enumerate(edges):
-        criteria[str(bucket)] = (
-            f"The answer would contain {lower} to {upper} output tokens."
-        )
-        lower = upper + 1
-    criteria[str(len(edges))] = (
-        f"The answer would contain {lower} or more output tokens."
-    )
-    return criteria
 
 
 def load_cached_predictions(path: Path) -> dict[tuple[str, int], dict[str, Any]]:

@@ -21,7 +21,7 @@ uv sync
 
 ## Download the checkpoints
 
-The weight files are published on Hugging Face under [Nadi-Boss](https://huggingface.co/Nadi-Boss). They are public, so no token is required. This repo keeps the tokenizer and config files; `uv sync` is enough to download the weights into the folders the code reads.
+The weight files are published on Hugging Face under [Nadi-Boss](https://huggingface.co/Nadi-Boss). They are public, so no token is required. `uv sync` only installs libraries. This repo keeps the tokenizer and config files; the snippet below downloads the weights into the folders the code reads.
 
 ```bash
 uv run python <<'PY'
@@ -58,7 +58,40 @@ hf download Nadi-Boss/token-cost-wildchat-modernbert-8bucket \
 | [token-cost-wildchat-modernbert-4bucket](https://huggingface.co/Nadi-Boss/token-cost-wildchat-modernbert-4bucket) | `models/wildchat/classification/ModernBERT-large_seq2048/` | ModernBERT-large, 4 buckets |
 | [token-cost-wildchat-modernbert-8bucket](https://huggingface.co/Nadi-Boss/token-cost-wildchat-modernbert-8bucket) | `models/wildchat/classification/ModernBERT-large_seq2048_k8/` | ModernBERT-large, 8 buckets |
 
-Classification repos include `bucket_edges.json`. Regression repos include `target_stats.json`, which converts the two logits back into a token count. Training, evaluation, and the queue simulation also need `data/<dataset>/splits/`. Those labeled rows are large and are not in this repository.
+Classification repos include `bucket_edges.json`. Regression repos include `target_stats.json`, which converts the two logits back into a token count. Base encoders, used only if you train from scratch, are the public Hub models `distilbert-base-uncased` and `answerdotai/ModernBERT-large`.
+
+## Score one prompt
+
+Download one checkpoint, then pass the prompt. This does not need the training data.
+
+```bash
+uv run python <<'PY'
+from huggingface_hub import snapshot_download
+snapshot_download(
+    "Nadi-Boss/token-cost-wildchat-distilbert-regression",
+    local_dir="models/wildchat/regression",
+)
+PY
+
+uv run python -m token_cost.predict \
+  --dataset wildchat --mode regression \
+  --text "Explain quicksort in one paragraph."
+```
+
+Classification prints a length bucket. The 8-bucket WildChat model needs the longer encoder and `--n-buckets 8`:
+
+```bash
+uv run python -m token_cost.predict \
+  --dataset wildchat --mode classification \
+  --encoder modernbert --n-buckets 8 \
+  --text "Explain quicksort in one paragraph."
+```
+
+## Run on the test set
+
+Training, evaluation, test-set prediction, and the queue simulation read `data/<dataset>/splits/`. Those labeled rows are not in this repository. The commands in [Run](#run) exit with that message until you build the splits yourself.
+
+WildChat prompts come from the public dataset [allenai/WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M). The `wildchat` run uses at most 300,000 rows (`config.py`). `llama8b_generated` uses prompts from LMSYS-Chat-1M, which is gated on the Hub. Output-token labels were produced with a local labeler and are not published.
 
 ## Project layout
 
@@ -70,7 +103,7 @@ src/token_cost/
   make_dataset.py     70/15/15 split, bucket edges, target stats
   train.py            fine-tune; keeps an existing checkpoint unless --force
   evaluate.py         test metrics against simple baselines
-  predict.py          one prediction per test prompt
+  predict.py          one prompt, or one prediction per test prompt
   simulate_queue.py   queue simulation from those predictions
   experiments.py      make_dataset, then train, then evaluate
   jev_classify.py     Jev API baseline on the 8-bucket WildChat task
@@ -98,4 +131,12 @@ uv run python -m token_cost.predict        --dataset wildchat --mode classificat
 uv run python -m token_cost.simulate_queue --dataset wildchat
 ```
 
-`experiments` skips a step whose output is already on disk. Classification reports bucket accuracy, macro F1, and off-by-one rate. Regression reports Gaussian NLL, token error, and coverage of the 80% and 95% intervals.
+`experiments` skips a step whose output is already on disk. A checkpoint counts as trained only when `model.safetensors` is present. Classification reports bucket accuracy, macro F1, and off-by-one rate. Regression reports Gaussian NLL, token error, and coverage of the 80% and 95% intervals.
+
+The Jev comparison (`python -m token_cost.jev_classify`) calls the TypeSafe API and needs `TYPESAFE_API_KEY` in the environment. Do not commit that key.
+
+## Tests
+
+```bash
+uv run python -m unittest discover -s tests
+```

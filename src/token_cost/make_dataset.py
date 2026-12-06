@@ -23,14 +23,16 @@ from token_cost import config
 from token_cost import tasks
 
 
-def _load_or_create_splits(dataset: str, splits_dir: Path, max_rows: int | None) -> pd.DataFrame:
-    """Return the train split, (re)creating shared splits on disk if needed."""
+def _load_or_create_splits(dataset: str, splits_dir: Path, max_rows: int | None) -> tuple[pd.DataFrame, bool]:
+    """Return the train split and whether the parquets already existed."""
     paths = {s: splits_dir / f"{s}.parquet" for s in ("train", "val", "test")}
     if all(p.exists() for p in paths.values()):
         print(f"[{dataset}] Reusing existing splits in {splits_dir}")
-        return pd.read_parquet(paths["train"])
+        return pd.read_parquet(paths["train"]), True
 
-    df = pd.read_json(config.dataset_paths(dataset)["labeled_file"], lines=True)
+    labeled = config.dataset_paths(dataset)["labeled_file"]
+    config.require(labeled, "labeled rows")
+    df = pd.read_json(labeled, lines=True)
     print(f"[{dataset}] Loaded {len(df):,} labeled rows")
     print(f"  eval_count stats:\n{df['eval_count'].describe().to_string()}")
 
@@ -49,7 +51,7 @@ def _load_or_create_splits(dataset: str, splits_dir: Path, max_rows: int | None)
     for name, split_df in [("train", train), ("val", val), ("test", test)]:
         split_df.to_parquet(paths[name], index=False)
         print(f"  {name}: {len(split_df):,} rows -> {paths[name]}")
-    return train
+    return train, False
 
 
 def main(dataset: str, mode: str = config.DEFAULT_MODE, max_rows: int | None = None,
@@ -60,11 +62,11 @@ def main(dataset: str, mode: str = config.DEFAULT_MODE, max_rows: int | None = N
     splits_dir.mkdir(parents=True, exist_ok=True)
 
     task  = tasks.get_task(mode, n_buckets=n_buckets)
-    train = _load_or_create_splits(dataset, splits_dir, max_rows)
+    train, reused = _load_or_create_splits(dataset, splits_dir, max_rows)
 
     artifact_file = splits_dir / task.artifact_filename
-    if artifact_file.exists() and task.artifact_filename == "bucket_edges.json":
-        print(f"[{dataset}] keeping existing 4-bucket artifact {artifact_file}")
+    if reused and artifact_file.exists():
+        print(f"[{dataset}] keeping existing artifact {artifact_file}")
         return
 
     artifact = task.prepare(train)

@@ -68,6 +68,9 @@ def main(dataset: str, mode: str = config.DEFAULT_MODE, encoder: str | None = No
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
 
     task     = tasks.get_task(mode, n_buckets=n_buckets)
+    config.require(splits_dir / task.artifact_filename, "split artifact")
+    config.require(splits_dir / "train.parquet", "train split")
+    config.require(splits_dir / "test.parquet", "test split")
     artifact = tasks.load_artifact(splits_dir / task.artifact_filename)
     train_df = pd.read_parquet(splits_dir / "train.parquet")
     test_df  = pd.read_parquet(splits_dir / "test.parquet")

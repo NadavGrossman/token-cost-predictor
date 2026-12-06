@@ -153,3 +153,15 @@ def predictions_file(name: str, mode: str, encoder: str | None = None,
     if slug is None:
         return DATA_DIR / name / f"predictions_{mode}.parquet"
     return DATA_DIR / name / f"predictions_{mode}_{slug}.parquet"
+
+
+def require(path: Path, what: str) -> None:
+    """Exit with a usage message when a published command is missing local data."""
+    if path.exists():
+        return
+    raise SystemExit(
+        f"Missing {what}: {path}\n"
+        "Labeled rows and test-set files are not in this repository. "
+        "To score one prompt from a downloaded checkpoint:\n"
+        '  uv run python -m token_cost.predict --dataset wildchat --mode regression --text "..."'
+    )

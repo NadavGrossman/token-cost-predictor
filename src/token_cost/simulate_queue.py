@@ -177,9 +177,12 @@ def main(dataset: str, n_jobs: int, warmup: int, reps: int,
          encoder: str | None = None, max_seq_len: int | None = None,
          n_buckets: int | None = None) -> None:
     splits_dir = config.dataset_paths(dataset)["splits_dir"]
+    pred_path = config.predictions_file(
+        dataset, "classification", encoder, max_seq_len, n_buckets)
+    config.require(splits_dir / "test.parquet", "test split")
+    config.require(pred_path, "per-prompt predictions")
     test_df = pd.read_parquet(splits_dir / "test.parquet")
-    preds   = pd.read_parquet(config.predictions_file(
-        dataset, "classification", encoder, max_seq_len, n_buckets))
+    preds   = pd.read_parquet(pred_path)
     # predictions are row-aligned with the test split (ids are not unique)
     assert len(preds) == len(test_df) and (preds["id"] == test_df["id"]).all()
     df = test_df.assign(pred_bucket=preds["pred_bucket"].to_numpy())
