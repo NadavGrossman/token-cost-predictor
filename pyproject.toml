@@ -2,6 +2,7 @@
 name = "cs-workshop"
 version = "0.1.0"
 description = "Predict how many output tokens an LLM will spend answering a query"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",

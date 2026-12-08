@@ -140,3 +140,7 @@ The Jev comparison (`python -m token_cost.jev_classify`) calls the TypeSafe API 
 ```bash
 uv run python -m unittest discover -s tests
 ```
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Gal Mund and Nadav Grossman.
